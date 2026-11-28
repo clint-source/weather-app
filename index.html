@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather</title>
+<style>
+  :root {
+    --bg: #eef2f7; --card: #ffffff; --text: #1d2433; --muted: #667085;
+    --accent: #2f6fed; --border: #dde3ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11151c; --card: #1b212b; --text: #e8ecf3; --muted: #98a2b3;
+            --accent: #6b9bff; --border: #2a3240; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 32px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  h1 { font-size: 1.25rem; margin: 0 0 16px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input {
+    flex: 1 1 200px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit;
+  }
+  button {
+    padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font: inherit; cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; margin-top: 16px;
+  }
+  .now { display: flex; align-items: center; gap: 16px; }
+  .now .icon { font-size: 64px; line-height: 1; }
+  .now .temp { font-size: 3rem; font-weight: 600; }
+  .place { font-weight: 600; font-size: 1.1rem; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .stats div { text-align: center; }
+  .stats b { display: block; font-size: 1.05rem; }
+  .days { list-style: none; margin: 0; padding: 0; }
+  .days li {
+    display: grid; grid-template-columns: 4.5rem 2rem 1fr auto; align-items: center;
+    gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .days li:last-child { border-bottom: 0; }
+  .hi { font-weight: 600; }
+  .error { color: #d92d20; margin-top: 12px; }
+  .unit-toggle { margin-left: auto; }
+</style>
+</head>
+<body>
+<main>
+  <div style="display:flex;align-items:center;">
+    <h1>Weather</h1>
+    <button class="unit-toggle" id="unitBtn" type="button">°F</button>
+  </div>
+
+  <form id="searchForm">
+    <input id="cityInput" placeholder="Search a city…" autocomplete="off" required>
+    <button class="primary" type="submit">Search</button>
+    <button id="locBtn" type="button" title="Use my location">📍</button>
+  </form>
+  <div id="error" class="error" hidden></div>
+
+  <section id="current" class="card" hidden></section>
+  <section id="forecast" class="card" hidden>
+    <div class="muted" style="margin-bottom:8px;">7-day forecast</div>
+    <ul class="days" id="days"></ul>
+  </section>
+</main>
+
+<script>
+const WMO = {
+  0: ["Clear sky", "☀️"], 1: ["Mainly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"],
+  45: ["Fog", "🌫️"], 48: ["Rime fog", "🌫️"],
+  51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"],
+  56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"],
+  61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"],
+  66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"],
+  71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 77: ["Snow grains", "🌨️"],
+  80: ["Rain showers", "🌦️"], 81: ["Rain showers", "🌧️"], 82: ["Violent showers", "⛈️"],
+  85: ["Snow showers", "🌨️"], 86: ["Snow showers", "❄️"],
+  95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm, hail", "⛈️"], 99: ["Thunderstorm, hail", "⛈️"],
+};
+const wmo = c => WMO[c] || ["Unknown", "❔"];
+
+const $ = id => document.getElementById(id);
+let unit = localStorage.getItem("unit") || "celsius";
+let lastPlace = null;
+
+function setUnitBtn() { $("unitBtn").textContent = unit === "celsius" ? "°F" : "°C"; }
+setUnitBtn();
+
+function showError(msg) { $("error").textContent = msg; $("error").hidden = !msg; }
+
+async function geocode(name) {
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1`;
+  const data = await (await fetch(url)).json();
+  if (!data.results?.length) throw new Error(`No results for "${name}".`);
+  const r = data.results[0];
+  return { name: [r.name, r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lon: r.longitude };
+}
+
+async function loadWeather(place) {
+  lastPlace = place;
+  showError("");
+  const params = new URLSearchParams({
+    latitude: place.lat, longitude: place.lon, timezone: "auto",
+    temperature_unit: unit, wind_speed_unit: unit === "celsius" ? "kmh" : "mph",
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!res.ok) throw new Error("Weather service unavailable.");
+  render(place, await res.json());
+  localStorage.setItem("lastPlace", JSON.stringify(place));
+}
+
+function render(place, d) {
+  const c = d.current, u = d.current_units;
+  const [desc, icon] = wmo(c.weather_code);
+  $("current").innerHTML = `
+    <div class="place">${place.name}</div>
+    <div class="muted">${desc}</div>
+    <div class="now">
+      <div class="icon">${icon}</div>
+      <div class="temp">${Math.round(c.temperature_2m)}${u.temperature_2m}</div>
+    </div>
+    <div class="stats">
+      <div><b>${Math.round(c.apparent_temperature)}°</b><span class="muted">Feels like</span></div>
+      <div><b>${c.relative_humidity_2m}%</b><span class="muted">Humidity</span></div>
+      <div><b>${Math.round(c.wind_speed_10m)} ${u.wind_speed_10m}</b><span class="muted">Wind</span></div>
+    </div>`;
+  $("current").hidden = false;
+
+  const dd = d.daily;
+  $("days").innerHTML = dd.time.map((t, i) => {
+    const day = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
+    const [dDesc, dIcon] = wmo(dd.weather_code[i]);
+    return `<li>
+      <span>${day}</span>
+      <span title="${dDesc}">${dIcon}</span>
+      <span class="muted">💧 ${dd.precipitation_probability_max[i] ?? 0}%</span>
+      <span><span class="hi">${Math.round(dd.temperature_2m_max[i])}°</span>
+            <span class="muted">${Math.round(dd.temperature_2m_min[i])}°</span></span>
+    </li>`;
+  }).join("");
+  $("forecast").hidden = false;
+}
+
+$("searchForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await loadWeather(await geocode($("cityInput").value.trim())); }
+  catch (err) { showError(err.message); }
+});
+
+$("locBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) return showError("Geolocation not supported.");
+  navigator.geolocation.getCurrentPosition(
+    pos => loadWeather({ name: "My location", lat: pos.coords.latitude, lon: pos.coords.longitude })
+             .catch(err => showError(err.message)),
+    () => showError("Couldn't get your location.")
+  );
+});
+
+$("unitBtn").addEventListener("click", () => {
+  unit = unit === "celsius" ? "fahrenheit" : "celsius";
+  localStorage.setItem("unit", unit);
+  setUnitBtn();
+  if (lastPlace) loadWeather(lastPlace).catch(err => showError(err.message));
+});
+
+// Load last searched place (or a default) on startup
+const saved = JSON.parse(localStorage.getItem("lastPlace") || "null");
+(saved ? loadWeather(saved) : geocode("New York").then(loadWeather)).catch(err => showError(err.message));
+</script>
+</body>
+</html>
