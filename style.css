@@ -1,14 +1,33 @@
+/* Frosted-glass palettes. "Light glass" for bright skies, "dark glass" for night and storms.
+   Before any weather loads, the device's light/dark setting picks one. */
 :root {
-  --bg: #eef2f7; --card: #ffffff; --text: #1d2433; --muted: #667085;
-  --accent: #2f6fed; --border: #dde3ec;
+  --card: rgba(255, 255, 255, 0.58); --text: #16202e; --muted: #4c5869;
+  --border: rgba(255, 255, 255, 0.65); --divider: rgba(20, 30, 45, 0.1);
+  --bg: rgba(255, 255, 255, 0.55); --accent: #2f6fed;
+  --glass-shadow: 0 8px 32px rgba(20, 40, 70, 0.14);
   --sky-top: #7fb8ee; --sky-bottom: #d6e9fb; --cloud-opacity: 0.95;
   --cloud-shade: rgba(150, 170, 198, 0.75);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #11151c; --card: #1b212b; --text: #e8ecf3; --muted: #98a2b3;
-          --accent: #6b9bff; --border: #2a3240;
+  :root { --card: rgba(16, 22, 32, 0.5); --text: #eef2f7; --muted: #b3bdcb;
+          --border: rgba(255, 255, 255, 0.13); --divider: rgba(255, 255, 255, 0.1);
+          --bg: rgba(255, 255, 255, 0.09); --accent: #7aa7ff;
+          --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
           --sky-top: #0b1220; --sky-bottom: #1a2435; --cloud-opacity: 0.14;
           --cloud-shade: rgba(90, 105, 130, 0.8); }
+}
+/* Once a city loads, setScene() picks the glass to suit that city's sky */
+body[data-glass="light"] {
+  --card: rgba(255, 255, 255, 0.58); --text: #16202e; --muted: #4c5869;
+  --border: rgba(255, 255, 255, 0.65); --divider: rgba(20, 30, 45, 0.1);
+  --bg: rgba(255, 255, 255, 0.55); --accent: #2f6fed;
+  --glass-shadow: 0 8px 32px rgba(20, 40, 70, 0.14);
+}
+body[data-glass="dark"] {
+  --card: rgba(16, 22, 32, 0.5); --text: #eef2f7; --muted: #b3bdcb;
+  --border: rgba(255, 255, 255, 0.13); --divider: rgba(255, 255, 255, 0.1);
+  --bg: rgba(255, 255, 255, 0.09); --accent: #7aa7ff;
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 * { box-sizing: border-box; }
 body {
@@ -17,7 +36,8 @@ body {
   font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   display: flex; justify-content: center; padding: 32px 16px;
 }
-main { width: 100%; max-width: 560px; position: relative; z-index: 1; }
+/* min-width: 0 stops the wide hourly row from stretching the page past the screen edge */
+main { width: 100%; max-width: 560px; min-width: 0; position: relative; z-index: 1; }
 
 /* ---- Drifting clouds ---- */
 .sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
@@ -71,6 +91,21 @@ main { width: 100%; max-width: 560px; position: relative; z-index: 1; }
   100% { transform: translate(0, 122vh); }
 }
 
+/* Front layer: sits above the cards, see-through, and never blocks clicks */
+.sky-front {
+  position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  z-index: 2; opacity: 0.45;
+}
+/* Mid-tone tint + faint edge so they show over white cards AND dark skies */
+.sky-front .drop {
+  height: 30px; width: 1.8px;
+  background: linear-gradient(transparent, rgba(150, 170, 200, 0.95));
+}
+.sky-front .flake {
+  filter: blur(0.6px);   /* slightly out of focus, like it's close to you */
+  box-shadow: 0 0 0 0.5px rgba(90, 105, 130, 0.55), 0 0 4px rgba(90, 105, 130, 0.35);
+}
+
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: lightning 9s infinite; }
 @keyframes lightning {
   0%, 88%, 90.5%, 93%, 100% { opacity: 0; }
@@ -90,32 +125,57 @@ main { width: 100%; max-width: 560px; position: relative; z-index: 1; }
   .cloud, .stars i, .drop, .flake { animation-play-state: paused; }
   .flash { display: none; }
 }
-h1 { font-size: 1.25rem; margin: 0 0 16px; color: var(--sky-text, inherit); transition: color 0.6s; }
+.header { display: flex; align-items: center; margin-bottom: 16px; }
+h1 { font-size: 1.25rem; margin: 0; color: var(--sky-text, inherit); }
 form { display: flex; gap: 8px; flex-wrap: wrap; }
 input {
   flex: 1 1 200px; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
 }
+input::placeholder { color: var(--muted); }
 button {
   padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
   background: var(--card); color: var(--text); font: inherit; cursor: pointer;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
 }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .card {
-  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 18px;
   padding: 20px; margin-top: 16px;
+  /* frosted glass: blur whatever is behind the card (sky, clouds, rain) */
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--glass-shadow);
+  transition: background-color 0.6s, color 0.6s;
 }
-.now { display: flex; align-items: center; gap: 16px; }
-.now .icon { font-size: 64px; line-height: 1; }
-.now .temp { font-size: 3rem; font-weight: 600; }
-.place { font-weight: 600; font-size: 1.1rem; }
+/* ---- Hero: big, light temperature with a large icon ---- */
+.place { font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
+.now { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.now .temp {
+  font-size: clamp(4.5rem, 20vw, 6.5rem); font-weight: 200; line-height: 0.95;
+  letter-spacing: -0.05em; margin-left: -0.05em;   /* thin, large digits like premium weather apps */
+}
+.now .temp .deg { font-weight: 200; opacity: 0.85; }
+.now .cond { font-size: 1.15rem; font-weight: 500; margin: 6px 0 2px; }
+.now .preview-tag { margin-top: 8px; }
+
+/* ---- Weather icons (SVG set in index.html) ---- */
+.wx { display: block; width: 1em; height: 1em; overflow: visible; }
+.wx-hero {
+  flex: 0 0 auto; width: clamp(96px, 30vw, 132px); height: auto; aspect-ratio: 1;
+  filter: drop-shadow(0 8px 14px rgba(15, 30, 55, 0.18));
+}
 .muted { color: var(--muted); font-size: 0.9rem; }
+.preview-tag {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem;
+  background: var(--accent); color: #fff;
+}
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 .stats div { text-align: center; }
 .stats b { display: block; font-size: 1.05rem; }
 .sun {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-  margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+  margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider);
 }
 .sun div { text-align: center; }
 .sun b { display: block; font-size: 1.05rem; }
@@ -125,8 +185,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 }
 .days { list-style: none; margin: 0; padding: 0; }
 .days li {
-  display: grid; grid-template-columns: 4.5rem 2rem 1fr auto; align-items: center;
-  gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border);
+  display: grid; grid-template-columns: 4.5rem 2.4rem 1fr auto; align-items: center;
+  gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider);
 }
 .days li:last-child { border-bottom: 0; }
 .hi { font-weight: 600; }
@@ -139,7 +199,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   border-radius: 10px; scroll-snap-align: start;
 }
 .hours li.now-hour { background: var(--bg); }
-.hours .h-icon { font-size: 1.5rem; line-height: 1.6; }
+.hours .h-icon { font-size: 2.6rem; display: flex; justify-content: center; margin: 0; }
+.days .wx { font-size: 2.2rem; }
 .hours .h-rain { font-size: 0.75rem; color: var(--accent); min-height: 1em; }
 .error {   /* sits on the sky, so give it its own box to stay readable */
   color: #d92d20; margin-top: 12px; background: var(--card);

@@ -7,10 +7,75 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- Weather icon set: each <symbol> is one icon, drawn with <use href="#wx-..."> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <radialGradient id="g-sun" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff8cc"/><stop offset=".45" stop-color="#ffd43b"/><stop offset="1" stop-color="#ff9500"/></radialGradient>
+  <radialGradient id="g-glow"><stop offset="0" stop-color="#ffd43b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd43b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="g-moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbe8"/><stop offset="1" stop-color="#d4c99c"/></linearGradient>
+  <linearGradient id="g-cloud" x1="0" y1="16" x2="0" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+  <linearGradient id="g-cloud-back" x1="0" y1="16" x2="0" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e2e8f0"/><stop offset="1" stop-color="#a3b0c2"/></linearGradient>
+  <linearGradient id="g-cloud-dark" x1="0" y1="16" x2="0" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9ba7b8"/><stop offset="1" stop-color="#566273"/></linearGradient>
+  <linearGradient id="g-drop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d8ff"/><stop offset="1" stop-color="#2f80ed"/></linearGradient>
+  <linearGradient id="g-bolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a0"/><stop offset="1" stop-color="#ffaa00"/></linearGradient>
+
+  <g id="cloud-shape"><circle cx="24" cy="38" r="10"/><circle cx="34" cy="29" r="13"/><circle cx="45" cy="37" r="9"/><rect x="14" y="36" width="40" height="14" rx="7"/></g>
+  <g id="cloud"><use href="#cloud-shape" fill="#1b2a40" opacity=".13" transform="translate(1.5 2.5)"/><use href="#cloud-shape" fill="url(#g-cloud)"/></g>
+  <g id="cloud-grey"><use href="#cloud-shape" fill="#1b2a40" opacity=".15" transform="translate(1.5 2.5)"/><use href="#cloud-shape" fill="url(#g-cloud-back)"/></g>
+  <g id="cloud-dark"><use href="#cloud-shape" fill="#0b1220" opacity=".2" transform="translate(1.5 2.5)"/><use href="#cloud-shape" fill="url(#g-cloud-dark)"/></g>
+  <g id="sun-shape">
+    <circle r="26" fill="url(#g-glow)"/>
+    <g stroke="#ffc533" stroke-width="3" stroke-linecap="round">
+      <line y1="-17" y2="-22"/><line y1="17" y2="22"/><line x1="-17" x2="-22"/><line x1="17" x2="22"/>
+      <line x1="12" y1="-12" x2="15.6" y2="-15.6"/><line x1="12" y1="12" x2="15.6" y2="15.6"/>
+      <line x1="-12" y1="12" x2="-15.6" y2="15.6"/><line x1="-12" y1="-12" x2="-15.6" y2="-15.6"/>
+    </g>
+    <circle r="13" fill="url(#g-sun)"/>
+  </g>
+  <g id="moon-shape"><path d="M13.36 4.17 A14 14 0 1 1 -2.08 -13.84 A12 12 0 0 0 13.36 4.17 Z" fill="url(#g-moon)"/></g>
+  <path id="drop" d="M0 -6 C2.5 -1.5 4 1 4 3 a4 4 0 0 1 -8 0 C-4 1 -2.5 -1.5 0 -6Z" fill="url(#g-drop)"/>
+  <g id="flake" stroke="#6fa8e8" stroke-width="1.8" stroke-linecap="round">
+    <line y1="-4.5" y2="4.5"/><line x1="-3.9" y1="-2.25" x2="3.9" y2="2.25"/><line x1="-3.9" y1="2.25" x2="3.9" y2="-2.25"/>
+  </g>
+</defs>
+<symbol id="wx-clear-day" viewBox="0 0 64 64"><use href="#sun-shape" transform="translate(32 32)"/></symbol>
+<symbol id="wx-clear-night" viewBox="0 0 64 64">
+  <use href="#moon-shape" transform="translate(30 33) scale(1.35)"/>
+  <circle cx="50" cy="14" r="1.4" fill="#fff6c8"/><circle cx="54" cy="26" r="1" fill="#fff6c8"/><circle cx="42" cy="8" r=".9" fill="#fff6c8"/>
+</symbol>
+<symbol id="wx-partly-day" viewBox="0 0 64 64"><use href="#sun-shape" transform="translate(24 23) scale(.8)"/><use href="#cloud" transform="translate(6 8) scale(.95)"/></symbol>
+<symbol id="wx-partly-night" viewBox="0 0 64 64"><use href="#moon-shape" transform="translate(24 21)"/><use href="#cloud" transform="translate(6 8) scale(.95)"/></symbol>
+<symbol id="wx-cloudy" viewBox="0 0 64 64"><use href="#cloud-grey" transform="translate(-4 -7) scale(.85)"/><use href="#cloud" transform="translate(4 6) scale(.92)"/></symbol>
+<symbol id="wx-fog" viewBox="0 0 64 64">
+  <use href="#cloud-grey" transform="translate(0 -8)"/>
+  <g stroke="#b9c3d0" stroke-width="3.5" stroke-linecap="round"><line x1="12" y1="49" x2="46" y2="49"/><line x1="20" y1="56" x2="54" y2="56"/></g>
+</symbol>
+<symbol id="wx-drizzle" viewBox="0 0 64 64">
+  <use href="#cloud" transform="translate(0 -7)"/>
+  <use href="#drop" transform="translate(24 53) scale(.75)"/><use href="#drop" transform="translate(35 57) scale(.75)"/><use href="#drop" transform="translate(45 52) scale(.75)"/>
+</symbol>
+<symbol id="wx-rain" viewBox="0 0 64 64">
+  <use href="#cloud-grey" transform="translate(0 -8)"/>
+  <use href="#drop" transform="translate(21 52)"/><use href="#drop" transform="translate(31 58)"/><use href="#drop" transform="translate(41 52)"/><use href="#drop" transform="translate(50 58) scale(.85)"/>
+</symbol>
+<symbol id="wx-sleet" viewBox="0 0 64 64">
+  <use href="#cloud-grey" transform="translate(0 -8)"/>
+  <use href="#drop" transform="translate(22 52)"/><use href="#flake" transform="translate(33 57)"/><use href="#drop" transform="translate(44 52)"/>
+</symbol>
+<symbol id="wx-snow" viewBox="0 0 64 64">
+  <use href="#cloud" transform="translate(0 -8)"/>
+  <use href="#flake" transform="translate(21 52)"/><use href="#flake" transform="translate(32 58)"/><use href="#flake" transform="translate(43 52)"/><use href="#flake" transform="translate(52 59) scale(.8)"/>
+</symbol>
+<symbol id="wx-storm" viewBox="0 0 64 64">
+  <use href="#cloud-dark" transform="translate(0 -9)"/>
+  <polygon points="35,38 26,52 33,52 29,63 42,47 35,47 39,38" fill="url(#g-bolt)" stroke="#e69500" stroke-width=".8" stroke-linejoin="round"/>
+  <use href="#drop" transform="translate(20 52) scale(.8)"/><use href="#drop" transform="translate(49 53) scale(.8)"/>
+</symbol>
+</svg>
 <!-- Sky background: clouds are generated by the script below -->
 <div class="sky" id="sky" aria-hidden="true"></div>
 <main>
-  <div style="display:flex;align-items:center;">
+  <div class="header">
     <h1>Weather</h1>
     <button class="unit-toggle" id="unitBtn" type="button">°F</button>
   </div>
@@ -32,6 +97,8 @@
     <ul class="days" id="days"></ul>
   </section>
 </main>
+<!-- A lighter layer of rain/snow that falls in front of the cards (clicks pass through) -->
+<div class="sky-front" aria-hidden="true"><div class="precip" id="precip-front"></div></div>
 
 <script>
 // ---- Realistic clouds ----
@@ -119,8 +186,17 @@ const SKIES = {
   },
 };
 
+// Sky preview: add ?scene=snow (or clear, partly, cloudy, fog, rain, storm) to the
+// page address to force a sky, and &time=night for the night version.
+const PREVIEW_CODES = { clear: 0, partly: 2, cloudy: 3, fog: 45, rain: 63, snow: 73, storm: 95 };
+const urlParams = new URLSearchParams(location.search);
+const previewScene = PREVIEW_CODES[urlParams.get("scene")] !== undefined ? urlParams.get("scene") : null;
+const previewTime = urlParams.get("time");
+
 let currentScene = "";
 function setScene(code, isDay) {
+  if (previewScene) code = PREVIEW_CODES[previewScene];
+  if (previewTime === "night" || previewTime === "day") isDay = previewTime === "day";
   const scene = sceneFor(code), time = isDay ? "day" : "night";
   if (currentScene === scene + time) return;   // unchanged: don't rebuild rain/snow
   currentScene = scene + time;
@@ -132,6 +208,9 @@ function setScene(code, isDay) {
   s.setProperty("--cloud-shade", shade); s.setProperty("--cloud-opacity", op);
   s.setProperty("--haze", haze);         s.setProperty("--sky-text", text);
 
+  // Dark glass on dark skies (night, rain, storms), light glass on bright ones
+  document.body.dataset.glass = time === "night" || scene === "rain" || scene === "storm" ? "dark" : "light";
+
   document.querySelectorAll("#sky .cloud").forEach((el, i) => el.hidden = i >= count);
   $("stars").hidden = !(time === "night" && (scene === "clear" || scene === "partly"));
   $("flash").hidden = scene !== "storm";
@@ -139,30 +218,46 @@ function setScene(code, isDay) {
   // Rain or snow particles
   const precip = scene === "rain" || scene === "storm" ? "rain" : scene === "snow" ? "snow" : "";
   const n = precip === "rain" ? (scene === "storm" ? 140 : 90) : 70;
-  $("precip").innerHTML = !precip ? "" : Array.from({ length: n }, () => {
+  $("precip").innerHTML = particles(precip, n, false);              // behind the cards
+  $("precip-front").innerHTML = particles(precip, Math.round(n / 3), true);  // in front, lighter
+}
+
+// Builds rain drops or snowflakes. "Near" ones (front layer) are a bit bigger and faster.
+function particles(type, n, near) {
+  if (!type) return "";
+  return Array.from({ length: n }, () => {
     const left = (Math.random() * 100).toFixed(1);
-    if (precip === "rain") {
-      const dur = (0.45 + Math.random() * 0.4).toFixed(2);
+    if (type === "rain") {
+      const dur = ((near ? 0.35 : 0.45) + Math.random() * 0.4).toFixed(2);
       return `<i class="drop" style="left:${left}%; animation-duration:${dur}s; animation-delay:-${(Math.random() * 2).toFixed(2)}s"></i>`;
     }
-    const dur = (7 + Math.random() * 7).toFixed(1), size = (2 + Math.random() * 4).toFixed(1);
+    const dur = ((near ? 5 : 7) + Math.random() * 7).toFixed(1);
+    const size = ((near ? 4 : 2) + Math.random() * (near ? 4 : 4)).toFixed(1);
     return `<i class="flake" style="left:${left}%; --z:${size}px; animation-duration:${dur}s; animation-delay:-${(Math.random() * 14).toFixed(1)}s"></i>`;
   }).join("");
 }
 
+// Weather code → [description, icon name]. Icon names match the <symbol id="wx-..."> set above.
 const WMO = {
-  0: ["Clear sky", "☀️"], 1: ["Mainly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"],
-  45: ["Fog", "🌫️"], 48: ["Rime fog", "🌫️"],
-  51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"],
-  56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"],
-  61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"],
-  66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"],
-  71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 77: ["Snow grains", "🌨️"],
-  80: ["Rain showers", "🌦️"], 81: ["Rain showers", "🌧️"], 82: ["Violent showers", "⛈️"],
-  85: ["Snow showers", "🌨️"], 86: ["Snow showers", "❄️"],
-  95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm, hail", "⛈️"], 99: ["Thunderstorm, hail", "⛈️"],
+  0: ["Clear sky", "clear"], 1: ["Mainly clear", "partly"], 2: ["Partly cloudy", "partly"], 3: ["Overcast", "cloudy"],
+  45: ["Fog", "fog"], 48: ["Rime fog", "fog"],
+  51: ["Light drizzle", "drizzle"], 53: ["Drizzle", "drizzle"], 55: ["Heavy drizzle", "drizzle"],
+  56: ["Freezing drizzle", "sleet"], 57: ["Freezing drizzle", "sleet"],
+  61: ["Light rain", "rain"], 63: ["Rain", "rain"], 65: ["Heavy rain", "rain"],
+  66: ["Freezing rain", "sleet"], 67: ["Freezing rain", "sleet"],
+  71: ["Light snow", "snow"], 73: ["Snow", "snow"], 75: ["Heavy snow", "snow"], 77: ["Snow grains", "snow"],
+  80: ["Rain showers", "rain"], 81: ["Rain showers", "rain"], 82: ["Violent showers", "rain"],
+  85: ["Snow showers", "snow"], 86: ["Snow showers", "snow"],
+  95: ["Thunderstorm", "storm"], 96: ["Thunderstorm, hail", "storm"], 99: ["Thunderstorm, hail", "storm"],
 };
-const wmo = c => WMO[c] || ["Unknown", "❔"];
+const wmo = c => WMO[c] || ["Unknown", "cloudy"];
+
+// Draws a weather icon. Clear and partly-cloudy get a moon version at night.
+function wxIcon(code, isDay = true, cls = "") {
+  let name = wmo(code)[1];
+  if (name === "clear" || name === "partly") name += isDay ? "-day" : "-night";
+  return `<svg class="wx ${cls}" viewBox="0 0 64 64" aria-hidden="true"><use href="#wx-${name}"/></svg>`;
+}
 
 const $ = id => document.getElementById(id);
 let unit = localStorage.getItem("unit") || "celsius";
@@ -259,14 +354,19 @@ function sunArt(kind) {
 
 function render(place, d) {
   const c = d.current, u = d.current_units;
-  const [desc, icon] = wmo(c.weather_code);
+  const [desc] = wmo(c.weather_code);
   setScene(c.weather_code, c.is_day);
   $("current").innerHTML = `
     <div class="place">${place.name}</div>
-    <div class="muted">${desc}</div>
     <div class="now">
-      <div class="icon">${icon}</div>
-      <div class="temp">${Math.round(c.temperature_2m)}${u.temperature_2m}</div>
+      <div class="now-text">
+        <div class="temp">${Math.round(c.temperature_2m)}<span class="deg">°</span></div>
+        <div class="cond">${desc}</div>
+        <div class="muted">H ${Math.round(d.daily.temperature_2m_max[0])}° · L ${Math.round(d.daily.temperature_2m_min[0])}°</div>
+        ${previewScene || previewTime
+          ? `<span class="preview-tag">Sky preview: ${previewScene || "actual weather"}${previewTime ? `, ${previewTime}` : ""}</span>` : ""}
+      </div>
+      ${wxIcon(c.weather_code, c.is_day, "wx-hero")}
     </div>
     <div class="stats">
       <div><b>${Math.round(c.apparent_temperature)}°</b><span class="muted">Feels like</span></div>
@@ -278,8 +378,8 @@ function render(place, d) {
 
   const h = d.hourly;
   $("hours").innerHTML = h.time.map((t, i) => {
-    let [hDesc, hIcon] = wmo(h.weather_code[i]);
-    if (!h.is_day[i] && h.weather_code[i] <= 1) hIcon = "🌙";
+    const [hDesc] = wmo(h.weather_code[i]);
+    const hIcon = wxIcon(h.weather_code[i], h.is_day[i]);
     const label = i === 0 ? "Now"
       : new Date(t).toLocaleTimeString(undefined, { hour: "numeric" });
     const rain = h.precipitation_probability[i];
@@ -295,7 +395,8 @@ function render(place, d) {
   const dd = d.daily;
   $("days").innerHTML = dd.time.map((t, i) => {
     const day = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
-    const [dDesc, dIcon] = wmo(dd.weather_code[i]);
+    const [dDesc] = wmo(dd.weather_code[i]);
+    const dIcon = wxIcon(dd.weather_code[i]);
     return `<li>
       <span>${day}</span>
       <span title="${dDesc}">${dIcon}</span>
