@@ -333,7 +333,11 @@ async function loadCities() {
     const local = new Date(Date.now() + d.utc_offset_seconds * 1000)
       .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
     const name = shortName(p);
-    return `<li class="city-card" style="--c-top:${top}; --c-bot:${bot}; --c-text:${text}">
+    // Background photo for this weather (photos live in img/; see img/CREDITS.md)
+    const photo = time === "night"
+      ? ({ clear: "clear-night", partly: "partly-night", cloudy: "cloudy-night" }[scene] || scene)
+      : ({ clear: "clear-day", partly: "partly-day" }[scene] || scene);
+    return `<li class="city-card" style="--c-top:${top}; --c-bot:${bot}; --c-text:${text}; --photo:url('img/${photo}.jpg')">
       <button class="city-open ${scene} ${time}" type="button" data-i="${i}" aria-label="Open forecast for ${name}">
         <span class="city-row">
           <span><span class="city-name">${name}</span><span class="city-time">${local}</span></span>

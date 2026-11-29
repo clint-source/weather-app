@@ -222,8 +222,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   justify-content: space-between; gap: 22px;
   width: 100%; min-height: 128px; padding: 16px 20px; text-align: left;
   border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 22px;
-  color: var(--c-text);
-  background: linear-gradient(160deg, var(--c-top), var(--c-bot));
+  /* Photo of the weather, with a soft dark tint so white text stays readable.
+     The sky gradient underneath shows while the photo loads (or if it fails). */
+  color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, var(--tint-top, 0.18)), rgba(0, 0, 0, var(--tint-bottom, 0.42))),
+    var(--photo) center / cover no-repeat,
+    linear-gradient(160deg, var(--c-top), var(--c-bot));
   box-shadow: 0 8px 24px rgba(10, 20, 40, 0.18);
   -webkit-backdrop-filter: none; backdrop-filter: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -240,34 +245,14 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .city-cond .wx { font-size: 1.6rem; }
 .city-hl { font-weight: 500; white-space: pre; }
 
-/* Weather texture painted over each card's sky gradient */
-.city-open::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.city-open.clear.day::before {
-  background: radial-gradient(circle at 88% -10%, rgba(255, 244, 190, 0.75), transparent 45%);
-}
-.city-open.partly::before, .city-open.cloudy::before, .city-open.fog::before {
-  background:
-    radial-gradient(ellipse 45% 35% at 78% 22%, rgba(255, 255, 255, 0.35), transparent 70%),
-    radial-gradient(ellipse 55% 40% at 22% 88%, rgba(255, 255, 255, 0.28), transparent 70%),
-    radial-gradient(ellipse 35% 30% at 50% 50%, rgba(255, 255, 255, 0.15), transparent 70%);
-}
-.city-open.fog::before { filter: blur(6px); opacity: 0.9; }
-.city-open.rain::before, .city-open.storm::before {
-  background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.13) 0 1px, transparent 1px 11px);
-}
-.city-open.snow::before {
-  background-image:
-    radial-gradient(2px 2px at 12% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 34% 70%, #fff 50%, transparent 51%),
-    radial-gradient(3px 3px at 58% 22%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 77% 62%, #fff 50%, transparent 51%),
-    radial-gradient(3px 3px at 90% 35%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 46% 88%, #fff 50%, transparent 51%);
-}
-.city-open.night.clear::before, .city-open.night.partly::before {
-  background-image:
-    radial-gradient(1.5px 1.5px at 10% 20%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 25% 65%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 42% 35%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 55% 80%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 68% 15%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 82% 55%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 93% 85%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 35% 10%, #fff 50%, transparent 51%);
-}
+/* Tint strength per photo: brighter photos need a bit more shade behind white text */
+.city-open::before { content: none; }
+.city-open.snow, .city-open.fog { --tint-top: 0.3; --tint-bottom: 0.5; }
+.city-open.partly.day, .city-open.clear.day { --tint-top: 0.12; --tint-bottom: 0.38; }
+/* Partly-cloudy photo has a building at the bottom-left: frame the sky higher up */
+.city-open.partly.day { background-position: center, center 12%, center; }
+/* Night versions of fog, rain and snow reuse the daytime photo, dimmed to look like night */
+.city-open.night.fog, .city-open.night.rain, .city-open.night.snow { --tint-top: 0.55; --tint-bottom: 0.7; }
 
 /* Small round × badge on each card's corner */
 .city-remove {
