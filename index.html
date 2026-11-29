@@ -76,17 +76,31 @@
 <div class="sky" id="sky" aria-hidden="true"></div>
 <main>
   <div class="header">
-    <h1>Weather</h1>
+    <button id="backBtn" class="back-btn" type="button" hidden>‹ Back</button>
+    <h1 id="title">Weather</h1>
+    <button id="citiesBtn" class="icon-btn" type="button" title="My cities" aria-label="My cities">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
+        <circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
     <button class="unit-toggle" id="unitBtn" type="button">°F</button>
   </div>
 
   <form id="searchForm">
     <input id="cityInput" placeholder="Search a city…" autocomplete="off" required>
-    <button class="primary" type="submit">Search</button>
+    <button class="primary" type="submit" id="searchBtn">Search</button>
     <button id="locBtn" type="button" title="Use my location">📍</button>
   </form>
   <div id="error" class="error" hidden></div>
 
+  <!-- My Cities screen: one card per saved city, each painted with its own sky -->
+  <section id="citiesView" hidden>
+    <ul class="city-list" id="cityList"></ul>
+    <p class="cities-empty" id="citiesEmpty" hidden>No saved cities yet. Search above to add one.</p>
+  </section>
+
+  <div id="detailView">
   <section id="current" class="card" hidden></section>
   <section id="hourly" class="card" hidden>
     <div class="muted" style="margin-bottom:8px;">Next 24 hours</div>
@@ -96,6 +110,7 @@
     <div class="muted" style="margin-bottom:8px;">7-day forecast</div>
     <ul class="days" id="days"></ul>
   </section>
+  </div><!-- /detailView -->
 </main>
 <!-- A lighter layer of rain/snow that falls in front of the cards (clicks pass through) -->
 <div class="sky-front" aria-hidden="true"><div class="precip" id="precip-front"></div></div>
@@ -273,8 +288,95 @@ async function geocode(name) {
   const data = await (await fetch(url)).json();
   if (!data.results?.length) throw new Error(`No results for "${name}".`);
   const r = data.results[0];
-  return { name: [r.name, r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lon: r.longitude };
+  return { name: [r.name, r.admin1, r.country].filter(Boolean).join(", "), short: r.name, lat: r.latitude, lon: r.longitude };
 }
+
+// ---- My Cities (saved list, remembered in this browser) ----
+let cities = [];
+try { cities = JSON.parse(localStorage.getItem("cities")) || []; } catch { cities = []; }
+const saveCities = () => { try { localStorage.setItem("cities", JSON.stringify(cities)); } catch {} };
+const placeKey = p => `${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`;
+const isSaved = p => cities.some(c => placeKey(c) === placeKey(p));
+const shortName = p => p.short || p.name.split(",")[0];
+
+function addCity(p) {
+  if (!isSaved(p)) { cities.push(p); saveCities(); }
+}
+function removeCity(key) {
+  cities = cities.filter(c => placeKey(c) !== key);
+  saveCities();
+  loadCities();
+}
+
+// Fetches every saved city in ONE request (the API accepts comma-separated coordinates)
+async function loadCities() {
+  if (!cities.length && lastPlace) { cities = [lastPlace]; saveCities(); }
+  $("citiesEmpty").hidden = cities.length > 0;
+  if (!cities.length) { $("cityList").innerHTML = ""; return; }
+
+  const params = new URLSearchParams({
+    latitude: cities.map(c => c.lat).join(","), longitude: cities.map(c => c.lon).join(","),
+    current: "temperature_2m,weather_code,is_day",
+    daily: "temperature_2m_max,temperature_2m_min",
+    timezone: "auto", forecast_days: 1, temperature_unit: unit,
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!res.ok) throw new Error("Weather service unavailable.");
+  const data = await res.json();
+  const list = Array.isArray(data) ? data : [data];   // one city returns an object, several an array
+
+  $("cityList").innerHTML = list.map((d, i) => {
+    const p = cities[i], c = d.current;
+    const scene = sceneFor(c.weather_code), time = c.is_day ? "day" : "night";
+    const [top, bot, , , , , , , text] = SKIES[time][scene];
+    // Local time in that city, using its offset from UTC
+    const local = new Date(Date.now() + d.utc_offset_seconds * 1000)
+      .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    const name = shortName(p);
+    return `<li class="city-card" style="--c-top:${top}; --c-bot:${bot}; --c-text:${text}">
+      <button class="city-open ${scene} ${time}" type="button" data-i="${i}" aria-label="Open forecast for ${name}">
+        <span class="city-row">
+          <span><span class="city-name">${name}</span><span class="city-time">${local}</span></span>
+          <span class="city-temp">${Math.round(c.temperature_2m)}°</span>
+        </span>
+        <span class="city-row city-bottom">
+          <span class="city-cond">${wxIcon(c.weather_code, c.is_day)}${wmo(c.weather_code)[0]}</span>
+          <span class="city-hl">H:${Math.round(d.daily.temperature_2m_max[0])}°  L:${Math.round(d.daily.temperature_2m_min[0])}°</span>
+        </span>
+      </button>
+      <button class="city-remove" type="button" data-key="${placeKey(p)}" aria-label="Remove ${name}" title="Remove">×</button>
+    </li>`;
+  }).join("");
+}
+
+$("cityList").addEventListener("click", e => {
+  const remove = e.target.closest(".city-remove");
+  if (remove) return removeCity(remove.dataset.key);
+  const open = e.target.closest(".city-open");
+  if (open) {
+    location.hash = "";   // back to the forecast screen
+    loadWeather(cities[+open.dataset.i]).catch(err => showError(err.message));
+    window.scrollTo(0, 0);
+  }
+});
+
+// ---- Screens: forecast (default) and My Cities (#cities in the address) ----
+const onCitiesView = () => location.hash === "#cities";
+function showView() {
+  const list = onCitiesView();
+  $("citiesView").hidden = !list;
+  $("detailView").hidden = list;
+  $("backBtn").hidden = !list;
+  $("citiesBtn").hidden = list;
+  $("title").textContent = list ? "My Cities" : "Weather";
+  $("cityInput").placeholder = list ? "Add a city…" : "Search a city…";
+  $("searchBtn").textContent = list ? "Add" : "Search";
+  showError("");
+  if (list) loadCities().catch(err => showError(err.message));
+}
+window.addEventListener("hashchange", showView);
+$("citiesBtn").addEventListener("click", () => { location.hash = "cities"; });
+$("backBtn").addEventListener("click", () => { location.hash = ""; });
 
 async function loadWeather(place) {
   lastPlace = place;
@@ -357,7 +459,11 @@ function render(place, d) {
   const [desc] = wmo(c.weather_code);
   setScene(c.weather_code, c.is_day);
   $("current").innerHTML = `
-    <div class="place">${place.name}</div>
+    <div class="place-row">
+      <div class="place">${place.name}</div>
+      <button class="save-btn" id="saveBtn" type="button" ${isSaved(place) ? "disabled" : ""}>
+        ${isSaved(place) ? "✓ Saved" : "＋ Save"}</button>
+    </div>
     <div class="now">
       <div class="now-text">
         <div class="temp">${Math.round(c.temperature_2m)}<span class="deg">°</span></div>
@@ -408,16 +514,30 @@ function render(place, d) {
   $("forecast").hidden = false;
 }
 
+// "＋ Save" on the forecast screen adds the shown city to My Cities
+$("current").addEventListener("click", e => {
+  if (!e.target.closest("#saveBtn") || !lastPlace) return;
+  addCity(lastPlace);
+  $("saveBtn").textContent = "✓ Saved";
+  $("saveBtn").disabled = true;
+});
+
+// Search: on My Cities it adds the city to the list; otherwise it shows its forecast
+async function usePlace(place) {
+  if (onCitiesView()) { addCity(place); await loadCities(); }
+  else await loadWeather(place);
+}
+
 $("searchForm").addEventListener("submit", async e => {
   e.preventDefault();
-  try { await loadWeather(await geocode($("cityInput").value.trim())); }
+  try { await usePlace(await geocode($("cityInput").value.trim())); $("cityInput").value = ""; }
   catch (err) { showError(err.message); }
 });
 
 $("locBtn").addEventListener("click", () => {
   if (!navigator.geolocation) return showError("Geolocation not supported.");
   navigator.geolocation.getCurrentPosition(
-    pos => loadWeather({ name: "My location", lat: pos.coords.latitude, lon: pos.coords.longitude })
+    pos => usePlace({ name: "My location", lat: pos.coords.latitude, lon: pos.coords.longitude })
              .catch(err => showError(err.message)),
     () => showError("Couldn't get your location.")
   );
@@ -428,11 +548,14 @@ $("unitBtn").addEventListener("click", () => {
   localStorage.setItem("unit", unit);
   setUnitBtn();
   if (lastPlace) loadWeather(lastPlace).catch(err => showError(err.message));
+  if (onCitiesView()) loadCities().catch(err => showError(err.message));
 });
 
 // Load last searched place (or a default) on startup
 const saved = JSON.parse(localStorage.getItem("lastPlace") || "null");
-(saved ? loadWeather(saved) : geocode("New York").then(loadWeather)).catch(err => showError(err.message));
+(saved ? loadWeather(saved) : geocode("New York").then(loadWeather))
+  .then(showView)   // opens My Cities straight away if the address ends in #cities
+  .catch(err => showError(err.message));
 </script>
 </body>
 </html>
