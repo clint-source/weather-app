@@ -50,6 +50,17 @@
   }
   .days li:last-child { border-bottom: 0; }
   .hi { font-weight: 600; }
+  .hours {
+    display: flex; gap: 4px; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 6px;
+    scroll-snap-type: x mandatory;
+  }
+  .hours li {
+    flex: 0 0 auto; min-width: 3.6rem; text-align: center; padding: 6px 4px;
+    border-radius: 10px; scroll-snap-align: start;
+  }
+  .hours li.now-hour { background: var(--bg); }
+  .hours .h-icon { font-size: 1.5rem; line-height: 1.6; }
+  .hours .h-rain { font-size: 0.75rem; color: var(--accent); min-height: 1em; }
   .error { color: #d92d20; margin-top: 12px; }
   .unit-toggle { margin-left: auto; }
 </style>
@@ -69,6 +80,10 @@
   <div id="error" class="error" hidden></div>
 
   <section id="current" class="card" hidden></section>
+  <section id="hourly" class="card" hidden>
+    <div class="muted" style="margin-bottom:8px;">Next 24 hours</div>
+    <ul class="hours" id="hours"></ul>
+  </section>
   <section id="forecast" class="card" hidden>
     <div class="muted" style="margin-bottom:8px;">7-day forecast</div>
     <ul class="days" id="days"></ul>
@@ -115,6 +130,8 @@ async function loadWeather(place) {
     temperature_unit: unit, wind_speed_unit: unit === "celsius" ? "kmh" : "mph",
     current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    hourly: "temperature_2m,weather_code,precipitation_probability,is_day",
+    forecast_hours: 24,
   });
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
   if (!res.ok) throw new Error("Weather service unavailable.");
@@ -138,6 +155,22 @@ function render(place, d) {
       <div><b>${Math.round(c.wind_speed_10m)} ${u.wind_speed_10m}</b><span class="muted">Wind</span></div>
     </div>`;
   $("current").hidden = false;
+
+  const h = d.hourly;
+  $("hours").innerHTML = h.time.map((t, i) => {
+    let [hDesc, hIcon] = wmo(h.weather_code[i]);
+    if (!h.is_day[i] && h.weather_code[i] <= 1) hIcon = "🌙";
+    const label = i === 0 ? "Now"
+      : new Date(t).toLocaleTimeString(undefined, { hour: "numeric" });
+    const rain = h.precipitation_probability[i];
+    return `<li class="${i === 0 ? "now-hour" : ""}" title="${hDesc}">
+      <div class="muted">${label}</div>
+      <div class="h-icon">${hIcon}</div>
+      <div class="hi">${Math.round(h.temperature_2m[i])}°</div>
+      <div class="h-rain">${rain >= 20 ? `💧${rain}%` : ""}</div>
+    </li>`;
+  }).join("");
+  $("hourly").hidden = false;
 
   const dd = d.daily;
   $("days").innerHTML = dd.time.map((t, i) => {
