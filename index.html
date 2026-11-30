@@ -79,12 +79,13 @@
 <main>
   <div class="header">
     <button id="backBtn" class="back-btn" type="button" hidden>‹ Back</button>
-    <h1 id="title">Weather</h1>
-    <button id="globeBtn" class="icon-btn" type="button" title="Globe and radar" aria-label="Open the globe and radar">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <!-- Back to the 3D globe, where you left off (globe.js) -->
+    <button id="globeBtn" class="back-btn globe-back" type="button" title="Back to the globe">
+      ‹ <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3.5" y1="9" x2="20.5" y2="9"/><line x1="3.5" y1="15" x2="20.5" y2="15"/>
-      </svg>
+      </svg> Globe
     </button>
+    <h1 id="title">Weather</h1>
     <button id="citiesBtn" class="icon-btn" type="button" title="My cities" aria-label="My cities">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
@@ -142,6 +143,10 @@
   </div>
   <p class="g-hint" id="gHint" aria-live="polite">Spin the globe, or pick a continent below</p>
   <div class="g-continents" id="gContinents"></div>
+  <div class="g-zoom" role="group" aria-label="Zoom">
+    <button id="gZoomIn" type="button" aria-label="Zoom in" title="Zoom in">＋</button>
+    <button id="gZoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+  </div>
 
   <section class="radar-panel" id="radarPanel" hidden aria-label="Weather radar">
     <div class="rp-head">
@@ -428,6 +433,7 @@ function showView() {
   $("detailView").hidden = list;
   $("backBtn").hidden = !list;
   $("citiesBtn").hidden = list;
+  $("globeBtn").hidden = list;
   $("title").textContent = list ? "My Cities" : "Weather";
   $("cityInput").placeholder = list ? "Add a city…" : "Search a city…";
   $("searchBtn").textContent = list ? "Add" : "Search";

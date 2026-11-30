@@ -10,7 +10,8 @@
 const G = id => document.getElementById(id);
 const view = G("globeView");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const NASA = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
+// Blue Marble with sea-floor shading: oceans are true blue (lighter over shallow seas) instead of near-black
+const NASA = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
 // Satellite fades out as you zoom in (street map takes over), except under the radar,
 // where the darker satellite view keeps the radar-screen look.
 const NASA_FADE = ["interpolate", ["linear"], ["zoom"], 4, 1, 6.5, 0];
@@ -47,7 +48,25 @@ function closeGlobe() {
   stopRadar();
 }
 G("gSkip").addEventListener("click", closeGlobe);
-G("globeBtn").addEventListener("click", openGlobe);
+
+// "‹ Globe" on the forecast page: back to where you left off.
+// If you came from a city's radar, it reopens the radar for the city you're viewing now.
+let returnTo = null;
+G("globeBtn").addEventListener("click", () => {
+  openGlobe();
+  const place = returnTo && (lastPlace || returnTo);
+  returnTo = null;
+  if (place && ready) openRadar(place, false);
+});
+
+// ＋ and − zoom buttons
+const zoomBy = dir => {
+  if (!map) return;
+  spinning = false;
+  map[dir > 0 ? "zoomIn" : "zoomOut"]({ duration: 450 }, { fromButton: true });
+};
+G("gZoomIn").addEventListener("click", () => zoomBy(1));
+G("gZoomOut").addEventListener("click", () => zoomBy(-1));
 
 // ---------- The map ----------
 function initMap() {
@@ -61,7 +80,7 @@ function initMap() {
   map.on("style.load", () => {
     map.setProjection({ type: "globe" });
     map.setSky({
-      "sky-color": "#0a1630", "horizon-color": "#3d6fc4", "fog-color": "#a8cbff",
+      "sky-color": "#cfe3fa", "horizon-color": "#9cc4f0", "fog-color": "#d8e8fb",
       "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.9,
       "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0],
     });
@@ -73,7 +92,10 @@ function initMap() {
       type: "raster", tiles: [NASA], tileSize: 256, maxzoom: 8,
       attribution: '<a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA Blue Marble</a>',
     });
-    map.addLayer({ id: "nasa", type: "raster", source: "nasa", paint: { "raster-opacity": NASA_FADE } }, firstLabel);
+    map.addLayer({ id: "nasa", type: "raster", source: "nasa", paint: {
+      "raster-opacity": NASA_FADE,
+      "raster-brightness-min": 0.1, "raster-saturation": 0.15,   // lifts the deep ocean from near-black to blue
+    } }, firstLabel);
 
     // The radar picture: a canvas we redraw every frame, pinned to the map around the city
     map.addSource("radar", { type: "canvas", canvas: radarCanvas, animate: false,
@@ -102,7 +124,7 @@ function initMap() {
   // Gentle spin until the user touches the globe
   ["mousedown", "touchstart", "wheel", "dragstart"].forEach(ev => map.on(ev, () => { spinning = false; }));
   map.on("moveend", spin);
-  map.on("zoomend", e => { if (e.originalEvent) trimTrail(); updateHint(); });
+  map.on("zoomend", e => { if (e.originalEvent || e.fromButton) trimTrail(); updateHint(); });
   map.on("render", placeSweep);
 }
 
@@ -223,7 +245,7 @@ async function openRadar(place, fromLabel) {
   const panelH = G("radarPanel").getBoundingClientRect().height;
   const wide = innerWidth > 760;
   map.fitBounds([[lon - sLon, lat - sLat], [lon + sLon, lat + sLat]], {
-    padding: wide ? { top: 80, bottom: 30, left: 420, right: 40 } : { top: 70, bottom: panelH + 16, left: 16, right: 16 },
+    padding: wide ? { top: 80, bottom: 30, left: 420, right: 80 } : { top: 70, bottom: panelH + 16, left: 16, right: 64 },
     duration: 3200, essential: true,
   });
 
@@ -275,6 +297,7 @@ G("rpBack").addEventListener("click", () => {
 });
 G("rpOpen").addEventListener("click", () => {
   const place = radar?.place;
+  returnTo = place;
   closeGlobe();
   if (place) loadWeather(place).catch(err => showError(err.message));
   location.hash = "";

@@ -267,20 +267,35 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .cities-empty { text-align: center; color: var(--sky-text, inherit); margin-top: 24px; }
 
 /* ---------- Globe intro and weather radar (globe.js) ---------- */
-/* Always "dark glass": it floats over space and satellite imagery */
+/* Light glass on an off-white page (the radar panel below keeps its own dark look) */
 .globe-view {
-  --card: rgba(12, 18, 30, 0.55); --text: #eef2f7; --muted: #b3bdcb;
-  --border: rgba(255, 255, 255, 0.16); --accent: #4f8bff;
+  --card: rgba(255, 255, 255, 0.78); --text: #16202e; --muted: #5a6575;
+  --border: rgba(20, 30, 45, 0.12); --accent: #2f6fed;
   position: fixed; inset: 0; z-index: 50; color: var(--text); overflow: hidden;
-  /* Deep space with a scatter of stars behind the globe */
-  background:
-    radial-gradient(1px 1px at 12% 18%, #fff9, transparent), radial-gradient(1px 1px at 78% 12%, #fffa, transparent),
-    radial-gradient(1.5px 1.5px at 34% 72%, #fff8, transparent), radial-gradient(1px 1px at 88% 64%, #fff9, transparent),
-    radial-gradient(1px 1px at 56% 32%, #fff6, transparent), radial-gradient(1.5px 1.5px at 22% 88%, #fff7, transparent),
-    radial-gradient(1px 1px at 66% 86%, #fff8, transparent), radial-gradient(1px 1px at 6% 48%, #fff6, transparent),
-    radial-gradient(1px 1px at 94% 36%, #fff7, transparent), radial-gradient(1px 1px at 44% 8%, #fff8, transparent),
-    radial-gradient(ellipse at 50% 45%, #0f1d3a 0%, #050913 70%);
+  background: radial-gradient(ellipse at 50% 45%, #fdfcf9 0%, #f3f1ec 75%);
 }
+.globe-view button, .globe-view input { box-shadow: 0 2px 10px rgba(20, 40, 70, 0.08); }
+.globe-view .g-crumbs button, .globe-view .g-search button, .globe-view .g-search input { box-shadow: none; }
+.globe-view .g-search { box-shadow: 0 2px 10px rgba(20, 40, 70, 0.08); border-radius: 10px; }
+
+/* ＋ / − zoom buttons on the right */
+.g-zoom {
+  position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 2;
+  display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--card);
+  box-shadow: 0 2px 10px rgba(20, 40, 70, 0.1);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.g-zoom button {
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: none; font-size: 1.35rem; line-height: 1; color: var(--text);
+}
+.g-zoom button + button { border-top: 1px solid var(--border); }
+.g-zoom button:hover { background: rgba(47, 111, 237, 0.12); }
+@media (min-width: 761px) { .g-zoom { top: 50%; } }
+
+/* "‹ Globe" on the forecast page */
+.globe-back { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 body.globe-open { overflow: hidden; }
 .globe-map { position: absolute; inset: 0; }
 .globe-view .maplibregl-ctrl-attrib { font-size: 11px; }
@@ -303,7 +318,7 @@ body.globe-open { overflow: hidden; }
   border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   padding: 6px 6px; color: var(--muted); white-space: nowrap;
 }
-.g-crumbs button[aria-current] { color: #fff; font-weight: 600; }
+.g-crumbs button[aria-current] { color: var(--text); font-weight: 600; }
 .g-crumbs span { color: var(--muted); opacity: 0.7; }
 .g-search { flex-wrap: nowrap; gap: 0; }
 .g-search input { flex: 0 1 190px; width: 190px; border-radius: 10px 0 0 10px; padding: 8px 12px; }
@@ -312,7 +327,8 @@ body.globe-open { overflow: hidden; }
 
 .g-hint {
   position: absolute; top: 58px; left: 0; right: 0; margin: 0; z-index: 1;
-  text-align: center; font-size: 0.95rem; color: #fff; text-shadow: 0 1px 6px #000c;
+  text-align: center; font-size: 0.95rem; color: var(--text);
+  text-shadow: 0 0 6px #fff, 0 0 12px #fff;   /* readable over the globe or the off-white page */
   pointer-events: none;
 }
 
@@ -323,7 +339,7 @@ body.globe-open { overflow: hidden; }
   justify-content: safe center;
 }
 .g-continents button { white-space: nowrap; padding: 9px 14px; border-radius: 999px; font-size: 0.92rem; }
-.g-continents button:hover { background: rgba(79, 139, 255, 0.45); }
+.g-continents button:hover { background: rgba(47, 111, 237, 0.14); }
 
 /* The sweeping radar beam, lined up with the radar disc on the map */
 .radar-sweep {
@@ -347,6 +363,9 @@ body.globe-open { overflow: hidden; }
 
 /* Radar panel: a bottom sheet on phones, a side card on wide screens */
 .radar-panel {
+  --card: rgba(255, 255, 255, 0.1); --text: #eef2f7; --muted: #b3bdcb;
+  --border: rgba(255, 255, 255, 0.16); --accent: #4f8bff;
+  color: var(--text);
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
   padding: 14px 16px 18px; border-radius: 18px 18px 0 0;
   background: rgba(10, 15, 26, 0.72); border: 1px solid var(--border); border-bottom: 0;
