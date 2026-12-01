@@ -249,29 +249,55 @@ async function openRadar(place, fromLabel) {
     duration: 3200, essential: true,
   });
 
-  // Tapping a map label gives only a name; look it up for the full "City, Region, Country"
-  const [full, data] = await Promise.all([
-    fromLabel ? fullName(place) : place,
-    fetchGrid(lat, lon, sLat, sLon).catch(() => null),
-  ]);
-  if (radar !== mine) return;          // user moved on while it loaded
-  if (!data) { G("rpNow").textContent = "Couldn't load the weather. Try again."; return; }
-  radar.place = full;
-  radar.data = data;
-  radar.cells = data[0].hourly.time.map((_, h) => data.map(d => cellColor(d, h)));
-  G("rpName").textContent = full.short || full.name;
-  G("rpName").title = full.name;
-  drawTicks();
+  // Tapping a map label gives only a name. Look up the full "City, Region, Country" on the side,
+  // so a slow lookup never holds up the radar.
+  G("rpName").title = place.name;
+  if (fromLabel) fullName(place).then(full => {
+    if (radar !== mine) return;
+    radar.place = full;
+    G("rpName").textContent = full.short || full.name;
+    G("rpName").title = full.name;
+  });
 
-  map.getSource("radar").setCoordinates(box);
-  map.setLayoutProperty("radar", "visibility", "visible");
-  map.setPaintProperty("nasa", "raster-opacity", NASA_RADAR);
-  map.getSource("radar").play();
+  // Weather for the grid: two tries, each with a time limit, so it can never hang forever
+  let data = null;
+  for (let attempt = 0; attempt < 2 && !data && radar === mine; attempt++) {
+    try { data = await fetchGrid(lat, lon, sLat, sLon); }
+    catch (err) { console.error("Radar weather didn't load:", err); }
+  }
+  if (radar !== mine) return;          // user moved on while it loaded
+  try {
+    if (!data) throw new Error("no weather data");
+    radar.data = data;
+    radar.cells = data[0].hourly.time.map((_, h) => data.map(d => cellColor(d, h)));
+    drawTicks();
+    map.getSource("radar").setCoordinates(box);
+    map.setLayoutProperty("radar", "visibility", "visible");
+    map.setPaintProperty("nasa", "raster-opacity", NASA_RADAR);
+    map.getSource("radar").play();
+  } catch (err) {
+    console.error("Radar failed:", err);
+    radar.cells = null;
+    G("rpNow").innerHTML = `Couldn't load the radar. <button class="rp-retry" type="button">Try again</button>`;
+    G("rpNow").querySelector("button").addEventListener("click", () => openRadar(radar?.place || place, false));
+    return;
+  }
   G("radarSweep").hidden = false;
   T = 0; holdUntil = 0; setPlaying(!reduceMotion);
   cancelAnimationFrame(raf);
   lastTick = performance.now();
   raf = requestAnimationFrame(tick);
+}
+
+// fetch() with a time limit: gives up after `ms` instead of waiting forever
+async function fetchJSON(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally { clearTimeout(timer); }
 }
 
 function stopRadar() {
@@ -307,7 +333,7 @@ G("rpOpen").addEventListener("click", () => {
 async function fullName(p) {
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(p.name)}&count=10`;
-    const d = await (await fetch(url)).json();
+    const d = await fetchJSON(url, 8000);
     const k = Math.cos(p.lat * Math.PI / 180);
     let best = null, bestD = 0.6 ** 2;    // must be within ~60 km of the label
     for (const r of d.results || []) {
@@ -333,10 +359,10 @@ async function fetchGrid(lat, lon, sLat, sLon) {
     daily: "sunrise,sunset", timezone: "auto", forecast_hours: 13, forecast_days: 2,
     temperature_unit: unit,
   });
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-  if (!res.ok) throw new Error("Weather service unavailable.");
-  const data = await res.json();
-  return Array.isArray(data) ? data : [data];
+  const data = await fetchJSON(`https://api.open-meteo.com/v1/forecast?${params}`, 15000);
+  const list = Array.isArray(data) ? data : [data];
+  if (list.length !== N * N || !list.every(d => d.hourly?.time?.length)) throw new Error("incomplete weather data");
+  return list;
 }
 
 // Radar colours: [red, green, blue, opacity]

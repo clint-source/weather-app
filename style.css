@@ -407,3 +407,4 @@ body.globe-open { overflow: hidden; }
   .g-hint { top: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .radar-sweep i { animation: none; } }
+.rp-retry { padding: 4px 10px; font-size: 0.85rem; border-radius: 8px; margin-left: 4px; }
